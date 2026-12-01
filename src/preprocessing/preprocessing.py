@@ -7,7 +7,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
 
-def split_data(df, target="TARGET", random_state=42):
+def split_data(df, target="TARGET"):
     X = df.drop(columns=[target, "SK_ID_CURR"])
     y = df[target]
 
