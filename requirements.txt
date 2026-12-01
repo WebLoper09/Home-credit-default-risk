@@ -1,1 +1,9 @@
-
+lightgbm
+optuna
+kagglehub
+catboost
+shap
+pandas
+numpy
+matplotlib
+scikit-learn
