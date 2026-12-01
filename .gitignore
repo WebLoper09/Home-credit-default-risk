@@ -1,24 +1,37 @@
-# Python
+
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Virtual environment
 .venv/
 venv/
+
+# Packaging
+*.egg-info/
+build/
+dist/
+
+# CatBoost
+catboost_info/
+
+# Testing
+.pytest_cache/
 
 # Jupyter
 .ipynb_checkpoints/
 
-# Data
-data/raw/*
-data/processed/*
-
-# Artifacts
-artifacts/models/*
-artifacts/metrics/*
-
-# Secrets
-.env
-kaggle.json
+# Logs
+*.log
 
 # OS
 .DS_Store
 Thumbs.db
+
+settings.json
+
+__init__.py
+
+config.yaml
+
+pyproject.toml
