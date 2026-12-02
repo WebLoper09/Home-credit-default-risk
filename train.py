@@ -1,36 +1,26 @@
-from src.data.loader import download_and_load_data
-from src.features.add_tables import add_all_tables
-from src.preprocessing.preprocessing import (split_data, create_features, prepare_logistic_regression, prepare_lightgbm, prepare_catboost)
+from src.preprocessing.preprocessing import (split_data, create_features, prepare_lightgbm, prepare_catboost)
 from src.models.train_model import train_model_lgbm
 from src.evaluation.evaluation import evaluate_model
 from src.models.train_model import train_model_catboost
-from lightgbm import LGBMClassifier
-from catboost import CatBoostClassifier
+import logging
 
+import pandas as pd
+from src.utils.config import load_config
+from src.utils.logging_config import setup_logging
+from src.models.save_model import save_models
+from src.inference.model_loader import load_model
 
-def main(): 
-    data = download_and_load_data()
+def main():
+    config = load_config()
+    setup_logging(config)
 
+    logger = logging.getLogger(__name__)
 
-    application_train = data.get("application_train")
-    burea = data.get("bureau")
-    burea_balance = data.get("bureau_balance")
-    previous_application = data.get("previous_application")
-    POS_CASH_balance = data.get("POS_CASH_balance")
-    installments_payments = data.get("installments_payments")
-    credit_card_balance = data.get("credit_card_balance")
-
-    application_train = add_all_tables(
-        application= application_train,
-        bureau=burea,
-        bureau_balance=burea_balance,
-        previous_application=previous_application,
-        installments_payments=installments_payments,
-        credit_card_balance=credit_card_balance,
-        pos_cash_balance=POS_CASH_balance,
-    )
-
-
+    logger.info("Starting ML Pipeline")
+     
+    data_path = "data/processed/application_train.parquet"
+    application_train = pd.read_parquet(data_path)
+    
     X_train, X_val, X_test, y_train, y_val, y_test = split_data(application_train, target = 'TARGET')
     X_train = create_features(X_train)
     X_val = create_features(X_val)
@@ -43,9 +33,19 @@ def main():
     lgbm = train_model_lgbm(X_train_lgbm, y_train)
     metrics_lgbm = evaluate_model(lgbm, X_val_lgbm, y_val)
 
-
     catboost = train_model_catboost(X_train_ctb, y_train, cat_cols, X_val_ctb, y_val)
     metrics_ctb = evaluate_model(catboost, X_val_ctb, y_val)
+    
+    save_models(catboost)
+    
+    loaded_model = load_model()
+    
+    predictions_original = catboost.predict(X_val_ctb)
+    predictions_loaded = loaded_model.predict(X_val_ctb)
+    
+    assert (predictions_original == predictions_loaded).all()
+    
+    logger.info("ML Pipeline completed successfully")
     
     return metrics_lgbm, metrics_ctb
 

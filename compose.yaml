@@ -1,0 +1,15 @@
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: home-credit-default-risk-api:1.0
+
+    container_name: home-credit-api
+
+    ports:
+      - "8000:8000"
+
+    restart: unless-stopped

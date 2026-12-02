@@ -1,7 +1,9 @@
 
 import numpy as np
 import pandas as pd
+import logging
 
+logger = logging.getLogger(__name__)
 
 # ============================================================
 # BUREAU + BUREAU_BALANCE
@@ -361,6 +363,8 @@ def add_all_tables(
     pos_cash_balance: pd.DataFrame,
 ) -> pd.DataFrame:
 
+    logger.info("Starting get done table")
+    
     result = application.copy()
     
     bins = [-1, 0, 2, 5, float("inf")]
@@ -390,4 +394,6 @@ def add_all_tables(
             validate="one_to_one",
         )
 
+    logger.info("End get done table")
+    
     return result

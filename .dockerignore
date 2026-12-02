@@ -1,0 +1,25 @@
+.venv/
+**/.venv/
+
+__pycache__/
+**/__pycache__/
+
+.ipynb_checkpoints/
+notebooks/
+
+data/
+
+.git/
+.vscode/
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+mlruns/
+
+artifacts/MLFlow/
+artifacts/Optuna Dashboard/
+
+*.log
+.env

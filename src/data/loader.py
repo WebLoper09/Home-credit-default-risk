@@ -1,97 +1,153 @@
 
 from pathlib import Path
-
-import kagglehub
+from zipfile import ZipFile, BadZipFile
 import pandas as pd
+import logging
 
 
-DATASET_HANDLE = "megancrenshaw/home-credit-default-risk"
+logger = logging.getLogger(__name__)
 
+
+# ============================================================
+# PATHS
+# ============================================================
+
+# loader.py находится в root/src/data/
+# Поднимаемся на два уровня вверх до корня проекта
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+ARCHIVE_PATH = PROJECT_ROOT / "data" / "raw" / "archive(5).zip"
+
+
+# ============================================================
+# RAW TABLES
+# ============================================================
 RAW_TABLES = [
     "application_train",
-    "application_test",
     "bureau",
     "bureau_balance",
     "previous_application",
     "POS_CASH_balance",
     "installments_payments",
     "credit_card_balance",
-    "sample_submission",
-    "HomeCredit_columns_description"
 ]
 
 
-def download_dataset(dataset_handle: str = DATASET_HANDLE) -> Path:
-    """
-    Downloads the Home Credit dataset using KaggleHub.
-
-    Returns:
-        Path to the downloaded dataset directory.
-    """
-    dataset_path = kagglehub.dataset_download(dataset_handle)
-
-    return Path(dataset_path)
-
+# ============================================================
+# DATA LOADING
+# ============================================================
 
 def load_raw_data(
-    dataset_dir: str | Path,
+    archive_path: str | Path = ARCHIVE_PATH,
     tables: list[str] | None = None,
     encoding: str = "latin1",
 ) -> dict[str, pd.DataFrame]:
-    """
-    Loads raw CSV files from the dataset directory.
 
-    Args:
-        dataset_dir: Directory containing CSV files.
-        tables: Names of tables to load. If None, loads RAW_TABLES.
-        encoding: CSV encoding.
+    archive_path = Path(archive_path)
 
-    Returns:
-        Dictionary with table names as keys and DataFrames as values.
-    """
-    dataset_dir = Path(dataset_dir)
+    # Относительные пути интерпретируем относительно корня проекта
+    if not archive_path.is_absolute():
+        archive_path = PROJECT_ROOT / archive_path
 
-    if not dataset_dir.exists():
+    archive_path = archive_path.resolve()
+
+    if not archive_path.exists():
         raise FileNotFoundError(
-            f"Dataset directory does not exist: {dataset_dir}"
+            f"Archive not found: {archive_path}"
+        )
+
+    if not archive_path.is_file():
+        raise ValueError(
+            f"Archive path is not a file: {archive_path}"
         )
 
     if tables is None:
         tables = RAW_TABLES
 
-    available_files = {
-        file.name: file
-        for file in dataset_dir.rglob("*.csv")
-    }
+    logger.info(
+        "Starting loading raw data from %s",
+        archive_path
+    )
 
-    missing_files = [
-        f"{table}.csv"
-        for table in tables
-        if f"{table}.csv" not in available_files
-    ]
+    try:
+        with ZipFile(archive_path, "r") as archive:
 
-    if missing_files:
-        raise FileNotFoundError(
-            f"Missing required CSV files: {missing_files}"
-        )
+            # Собираем CSV-файлы из архива по названиям таблиц
+            available_files = {}
 
-    data = {}
+            for file_name in archive.namelist():
 
-    for table in tables:
-        file_path = available_files[f"{table}.csv"]
+                if file_name.lower().endswith(".csv"):
 
-        data[table] = pd.read_csv(
-            file_path,
-            encoding=encoding,
-        )
+                    table_name = Path(file_name).stem
 
-    return data
+                    available_files.setdefault(
+                        table_name, []
+                    ).append(file_name)
 
+            # Проверяем наличие необходимых таблиц
+            missing_files = [
+                table
+                for table in tables
+                if table not in available_files
+            ]
+
+            if missing_files:
+                raise FileNotFoundError(
+                    f"Missing required CSV files in archive: "
+                    f"{missing_files}"
+                )
+
+            # Загружаем таблицы
+            data = {}
+
+            for table in tables:
+
+                matching_files = available_files[table]
+
+                # Проверяем дубликаты нужных таблиц
+                if len(matching_files) > 1:
+                    raise ValueError(
+                        f"Multiple CSV files found for table "
+                        f"'{table}': {matching_files}"
+                    )
+
+                file_path = matching_files[0]
+
+                logger.info("Loading table: %s", table)
+
+                with archive.open(file_path) as file:
+                    data[table] = pd.read_csv(
+                        file,
+                        encoding=encoding
+                    )
+
+                logger.info(
+                    "Table %s loaded successfully. Shape: %s",
+                    table,
+                    data[table].shape
+                )
+
+            logger.info("All raw tables loaded successfully")
+
+            return data
+
+    except BadZipFile as error:
+        raise ValueError(
+            f"Invalid ZIP archive: {archive_path}"
+        ) from error
+
+
+# ============================================================
+# MAIN LOADING FUNCTION
+# ============================================================
 
 def download_and_load_data() -> dict[str, pd.DataFrame]:
-    """
-    Downloads the dataset and loads all required tables.
-    """
-    dataset_dir = download_dataset()
 
-    return load_raw_data(dataset_dir)
+    logger.info("Starting data loading")
+
+    data = load_raw_data()
+
+    logger.info("Data loading completed successfully")
+
+    return data

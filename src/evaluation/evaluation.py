@@ -3,8 +3,12 @@ from sklearn.metrics import (
     precision_score,
     brier_score_loss
 )
+import logging
+
+logger = logging.getLogger(__name__)
 
 def evaluate_model(model, X_test, y_test):
+    logger.info("Starting calculate metrics")
     predictions = model.predict(X_test)
     predictions_proba = model.predict_proba(X_test)
 
@@ -14,4 +18,6 @@ def evaluate_model(model, X_test, y_test):
         "brier_score_loss": brier_score_loss(y_test, predictions_proba)
     }
 
+    logger.info("End calculate metrics")
+    
     return metrics
